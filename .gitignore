@@ -1,0 +1,11 @@
+target/
+*.swp
+dist/
+
+# Never commit a private signing key; only keys/factory.pub belongs in the repository.
+keys/*.key
+
+# Test and coverage reports of scripts/test-report.sh
+/junit.xml
+/coverage.xml
+/coverage-summary.txt

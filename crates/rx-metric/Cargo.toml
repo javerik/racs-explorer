@@ -1,0 +1,10 @@
+[package]
+name = "rx-metric"
+description = "Calibration trait; PixelNorming now, calibration library FFI later (M7)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rx-data.workspace = true

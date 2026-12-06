@@ -1,0 +1,39 @@
+[package]
+name = "racs-explorer"
+description = "Configuration and visualisation GUI for GigE Vision 3D sensors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rx-data.workspace = true
+rx-camera = { workspace = true, features = ["fake"] }
+rx-io.workspace = true
+rx-token.workspace = true
+rx-metric.workspace = true
+rx-llm.workspace = true
+rx-script.workspace = true
+rx-agent.workspace = true
+rx-plugin.workspace = true
+semver.workspace = true
+eframe = { workspace = true, features = ["persistence"] }
+egui.workspace = true
+egui_plot.workspace = true
+# Same version as eframe 0.38 uses; wgpu is taken from its `egui_wgpu::wgpu` re-export.
+egui-wgpu = "0.38"
+bytemuck = { version = "1", features = ["derive"] }
+log.workspace = true
+env_logger.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+png = "0.17"
+rfd = "0.18"
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+aravis-port-fakecamera.workspace = true
+ureq.workspace = true

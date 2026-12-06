@@ -1,0 +1,11 @@
+# cargo-nextest settings. The `ci` profile is used by scripts/test-report.sh (CI job test:workspace,
+# issue #29): it runs every test even after a failure and writes a JUnit report for GitLab to
+# <target dir>/nextest/ci/junit.xml (target/llvm-cov-target/... under cargo-llvm-cov).
+
+[profile.ci]
+fail-fast = false
+retries = 0
+failure-output = "immediate-final"
+
+[profile.ci.junit]
+path = "junit.xml"

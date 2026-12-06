@@ -1,0 +1,1190 @@
+[
+  {
+    "path": "rx.args",
+    "namespace": "",
+    "name": "args",
+    "signature": ": table",
+    "doc": "Arguments the script was started with.",
+    "capability": null,
+    "example": "print(rx.args[1])"
+  },
+  {
+    "path": "rx.exit",
+    "namespace": "",
+    "name": "exit",
+    "signature": "(code: integer|boolean|nil)",
+    "doc": "Ends the script, not the application. With `--headless`, `code` becomes the exit code of the process. Also available as `os.exit`.",
+    "capability": null,
+    "example": "if not rx.camera.snapshot() then rx.exit(3) end"
+  },
+  {
+    "path": "rx.hooks",
+    "namespace": "",
+    "name": "hooks",
+    "signature": "(): {{name: string, payload: string}}",
+    "doc": "All hooks and what their events contain.",
+    "capability": null,
+    "example": "for _, hook in ipairs(rx.hooks()) do print(hook.name) end"
+  },
+  {
+    "path": "rx.log",
+    "namespace": "",
+    "name": "log",
+    "signature": "(msg: string)",
+    "doc": "Writes a message to the script log.",
+    "capability": null,
+    "example": "rx.log(\"camera opened\")"
+  },
+  {
+    "path": "rx.off",
+    "namespace": "",
+    "name": "off",
+    "signature": "(subscription: integer): boolean",
+    "doc": "Ends a subscription of `rx.on` or `rx.once`. False if it had ended already.",
+    "capability": null,
+    "example": "rx.off(id)"
+  },
+  {
+    "path": "rx.on",
+    "namespace": "",
+    "name": "on",
+    "signature": "(name: string, fn: function(event: table)): integer",
+    "doc": "Calls `fn` whenever the hook `name` happens; the script keeps running until `rx.off`. A function for a `before_*` hook can cancel the action with `return false, \"reason\"`, if it answers in time.",
+    "capability": null,
+    "example": "local id = rx.on(\"frame_shown\", function(event) print(event.frame_id) end)"
+  },
+  {
+    "path": "rx.once",
+    "namespace": "",
+    "name": "once",
+    "signature": "(name: string, fn: function(event: table)): integer",
+    "doc": "Like `rx.on`, for the next event only.",
+    "capability": null,
+    "example": "rx.once(\"device_opened\", function(event) print(event.model) end)"
+  },
+  {
+    "path": "rx.sleep",
+    "namespace": "",
+    "name": "sleep",
+    "signature": "(ms: number)",
+    "doc": "Waits and handles events meanwhile. `rx.sleep(0)` only handles waiting events.",
+    "capability": null,
+    "example": "rx.sleep(500)"
+  },
+  {
+    "path": "rx.version",
+    "namespace": "",
+    "name": "version",
+    "signature": ": string",
+    "doc": "Version of racs-explorer.",
+    "capability": null,
+    "example": "print(rx.version)"
+  },
+  {
+    "path": "rx.app.action",
+    "namespace": "app",
+    "name": "action",
+    "signature": "(name: string [, params: table]): any",
+    "doc": "Run any `AppAction` by name; `rx.app.actions()` lists them. Camera writes need `camera-write`, camera file transfers `camera-files`, preferences, theme and exit `app-control`, and a `path` needs `fs-read` or `fs-write` for it (relative paths are inside the script's data folder). Without `path` the user picks the file.",
+    "capability": "camera-write",
+    "example": "rx.app.action(\"write_feature\", {name = \"Gain\", value = 7})"
+  },
+  {
+    "path": "rx.app.actions",
+    "namespace": "app",
+    "name": "actions",
+    "signature": "(): {{name: string, doc: string, params: {{name: string, type: string}}}}",
+    "doc": "Every action `rx.app.action` accepts.",
+    "capability": null,
+    "example": "for _, action in ipairs(rx.app.actions()) do print(action.name) end"
+  },
+  {
+    "path": "rx.app.fullscreen",
+    "namespace": "app",
+    "name": "fullscreen",
+    "signature": "(on: boolean)",
+    "doc": "Turns the window's full-screen mode on or off. The window leaves full screen when the script that turned it on stops, and on Ctrl+Shift+F12.",
+    "capability": null,
+    "example": "rx.app.fullscreen(true)"
+  },
+  {
+    "path": "rx.app.screenshot",
+    "namespace": "app",
+    "name": "screenshot",
+    "signature": "(path: string)",
+    "doc": "Save a PNG of the window to `path`. Needs the `fs-write` permission for it.",
+    "capability": "fs-write",
+    "example": "rx.app.screenshot(\"/data/window.png\")"
+  },
+  {
+    "path": "rx.app.show",
+    "namespace": "app",
+    "name": "show",
+    "signature": "(panel: string, show: boolean)",
+    "doc": "Show or hide a panel: `cameras`, `features`, `info` or `log`.",
+    "capability": null,
+    "example": "rx.app.show(\"log\", true)"
+  },
+  {
+    "path": "rx.camera.close",
+    "namespace": "camera",
+    "name": "close",
+    "signature": "()",
+    "doc": "Closes the camera. Not while live.",
+    "capability": null,
+    "example": "rx.camera.close()"
+  },
+  {
+    "path": "rx.camera.discover",
+    "namespace": "camera",
+    "name": "discover",
+    "signature": "{timeout_ms: number?, loopback: boolean?}: table[]",
+    "doc": "Searches the network. Every device has `id`, `vendor`, `model`, `serial`, `version`, `ip`, `mac` and `nic` (the network interface it was found on).",
+    "capability": null,
+    "example": "for _, device in ipairs(rx.camera.discover{timeout_ms = 1000, loopback = true}) do print(device.ip) end"
+  },
+  {
+    "path": "rx.camera.download",
+    "namespace": "camera",
+    "name": "download",
+    "signature": "(file: string, path: string)",
+    "doc": "Saves one of `rx.camera.files()` as a local file. Not while live. Also needs `fs-write` for the local file.",
+    "capability": "camera-files",
+    "example": "rx.camera.download(\"UserSetCurrent\", \"/data/camera.bin\")"
+  },
+  {
+    "path": "rx.camera.execute",
+    "namespace": "camera",
+    "name": "execute",
+    "signature": "(feature: string)",
+    "doc": "Executes a command feature.",
+    "capability": "camera-write",
+    "example": "rx.camera.execute(\"TriggerSoftware\")"
+  },
+  {
+    "path": "rx.camera.files",
+    "namespace": "camera",
+    "name": "files",
+    "signature": "(): string[]",
+    "doc": "Names of the files the camera gives access to.",
+    "capability": null,
+    "example": "local names = rx.camera.files()"
+  },
+  {
+    "path": "rx.camera.get",
+    "namespace": "camera",
+    "name": "get",
+    "signature": "(feature: string): any",
+    "doc": "Reads a feature from the camera; nil if it has no value now.",
+    "capability": null,
+    "example": "local gain = rx.camera.get(\"Gain\")"
+  },
+  {
+    "path": "rx.camera.info",
+    "namespace": "camera",
+    "name": "info",
+    "signature": "(feature: string?): table",
+    "doc": "Without a name: the open camera (`vendor`, `model`, `serial`, `version`, `mac`, `ip`, `key`, `live`). With the name of a feature: `name`, `display_name`, `type`, `category`, `visibility`, `access` (`RO`, `WO` or `RW`), `description`, `unit`, `min`, `max`, `inc`, `entries` (each with `name`, `display_name`, `value`, `available`), `available`, `locked` and the current `value`.",
+    "capability": null,
+    "example": "local width = rx.camera.info(\"Width\")\nprint(width.value, width.min, width.max)"
+  },
+  {
+    "path": "rx.camera.is_live",
+    "namespace": "camera",
+    "name": "is_live",
+    "signature": "(): boolean",
+    "doc": "Whether the live image runs.",
+    "capability": null,
+    "example": "print(rx.camera.is_live())"
+  },
+  {
+    "path": "rx.camera.is_open",
+    "namespace": "camera",
+    "name": "is_open",
+    "signature": "(): boolean",
+    "doc": "Whether a camera is open.",
+    "capability": null,
+    "example": "if not rx.camera.is_open() then rx.camera.open(\"fake\") end"
+  },
+  {
+    "path": "rx.camera.list",
+    "namespace": "camera",
+    "name": "list",
+    "signature": "{category: string?, visibility: string?}: table[]",
+    "doc": "The features, or those below a category. `visibility`: `Beginner`, `Expert` or `Guru` (default, all of them). Every feature has `name`, `display_name`, `type`, `category`, `visibility` and `access`.",
+    "capability": null,
+    "example": "local features = rx.camera.list{category = \"Scan3dControl\", visibility = \"guru\"}"
+  },
+  {
+    "path": "rx.camera.load_config",
+    "namespace": "camera",
+    "name": "load_config",
+    "signature": "(path: string): string[]",
+    "doc": "Loads a camera configuration (.cfg) and returns warnings. Not while live. Also needs `fs-read` for the file.",
+    "capability": "camera-write",
+    "example": "rx.camera.load_config(\"/data/camera.cfg\")"
+  },
+  {
+    "path": "rx.camera.open",
+    "namespace": "camera",
+    "name": "open",
+    "signature": "(device: string): table",
+    "doc": "Opens a camera by IP address, or by id, MAC or serial number if it was discovered; `\"fake\"` is the built-in fake camera. Closes the camera that was open. Returns the same as `rx.camera.info()`.",
+    "capability": null,
+    "example": "local cam = rx.camera.open(\"192.168.10.101\")"
+  },
+  {
+    "path": "rx.camera.save_config",
+    "namespace": "camera",
+    "name": "save_config",
+    "signature": "(path: string): string[]",
+    "doc": "Saves the camera configuration (.cfg) and returns messages. Not while live.",
+    "capability": "fs-write",
+    "example": "rx.camera.save_config(\"/data/camera.cfg\")"
+  },
+  {
+    "path": "rx.camera.search",
+    "namespace": "camera",
+    "name": "search",
+    "signature": "(text: string): table[]",
+    "doc": "The features with `text` in their name, like `rx.camera.list`.",
+    "capability": null,
+    "example": "local found = rx.camera.search(\"exposure\")"
+  },
+  {
+    "path": "rx.camera.set",
+    "namespace": "camera",
+    "name": "set",
+    "signature": "(feature: string, value: number|boolean|string)",
+    "doc": "Writes a feature; enumerations take the name of the entry. Restarts the live image if the camera needs it.",
+    "capability": "camera-write",
+    "example": "rx.camera.set(\"ExposureTime\", 5000)"
+  },
+  {
+    "path": "rx.camera.snapshot",
+    "namespace": "camera",
+    "name": "snapshot",
+    "signature": "{timeout_ms: number?}: boolean",
+    "doc": "Grabs a single image and waits for it; false if none arrived in time. Without `timeout_ms` the preferences decide.",
+    "capability": null,
+    "example": "if rx.camera.snapshot{timeout_ms = 5000} then\n  local frame = rx.frame.current()\nend"
+  },
+  {
+    "path": "rx.camera.start",
+    "namespace": "camera",
+    "name": "start",
+    "signature": "{packet_size: number?}",
+    "doc": "Starts the live image. Without `packet_size` the preferences decide.",
+    "capability": null,
+    "example": "rx.camera.start{packet_size = 1500}"
+  },
+  {
+    "path": "rx.camera.stats",
+    "namespace": "camera",
+    "name": "stats",
+    "signature": "(): table",
+    "doc": "The last live image or snapshot: `running`, `frames`, `corrupt` (frames), `frame_rate` (Hz) and `bandwidth` (MiB/s).",
+    "capability": null,
+    "example": "local stats = rx.camera.stats()\nprint(stats.frame_rate, stats.bandwidth)"
+  },
+  {
+    "path": "rx.camera.stop",
+    "namespace": "camera",
+    "name": "stop",
+    "signature": "()",
+    "doc": "Stops the live image.",
+    "capability": null,
+    "example": "rx.camera.stop()"
+  },
+  {
+    "path": "rx.camera.upload",
+    "namespace": "camera",
+    "name": "upload",
+    "signature": "(file: string, path: string)",
+    "doc": "Sends a local file to the camera as one of `rx.camera.files()`. Not while live. Also needs `camera-write`, and `fs-read` for the local file.",
+    "capability": "camera-files",
+    "example": "rx.camera.upload(\"UserSetCurrent\", \"/data/camera.bin\")"
+  },
+  {
+    "path": "rx.console.run",
+    "namespace": "console",
+    "name": "run",
+    "signature": "()",
+    "doc": "Runs the lines typed into the Lua console. Only for the console itself.",
+    "capability": null,
+    "example": "-- Internal: the console session calls rx.console.run() itself."
+  },
+  {
+    "path": "rx.frame.current",
+    "namespace": "frame",
+    "name": "current",
+    "signature": "(): Frame|nil",
+    "doc": "The frame currently shown in the image view, or nil.",
+    "capability": null,
+    "example": "local frame = rx.frame.current()"
+  },
+  {
+    "path": "rx.frame.wait",
+    "namespace": "frame",
+    "name": "wait",
+    "signature": "(opts?: {timeout_ms?: number}): Frame|nil",
+    "doc": "Waits for the next new frame; nil after `timeout_ms` (default 5000).",
+    "capability": null,
+    "example": "local frame = rx.frame.wait{timeout_ms = 10000}"
+  },
+  {
+    "path": "rx.http.get",
+    "namespace": "http",
+    "name": "get",
+    "signature": "(url: string [, opts: table]): table",
+    "doc": "`rx.http.request` with method `GET`.",
+    "capability": "net-http",
+    "example": "local r = rx.http.get(\"https://example.com/\")\nprint(r.body)"
+  },
+  {
+    "path": "rx.http.post",
+    "namespace": "http",
+    "name": "post",
+    "signature": "(url: string, body: string [, opts: table]): table",
+    "doc": "`rx.http.request` with method `POST` and the given body.",
+    "capability": "net-http",
+    "example": "rx.http.post(\"https://example.com/api\", \"{\\\"value\\\":1}\", {headers = {[\"content-type\"] = \"application/json\"}})"
+  },
+  {
+    "path": "rx.http.request",
+    "namespace": "http",
+    "name": "request",
+    "signature": "(opts: table): table",
+    "doc": "Makes an HTTP(S) request. `opts` has `method` (default `GET`), `url`, `headers` (string to string), `body` (string), `timeout_ms` and `insecure` (allow plain `http://` to non-local hosts for this request and its redirects). Returns `{status = number, headers = table, body = string}`. Every host, including redirect targets, needs the `net-http` permission.",
+    "capability": "net-http",
+    "example": "local r = rx.http.request{method = \"GET\", url = \"https://example.com/\"}\nprint(r.status)"
+  },
+  {
+    "path": "rx.image.add_area",
+    "namespace": "image",
+    "name": "add_area",
+    "signature": "(x: integer, y: integer, w: integer, h: integer): integer",
+    "doc": "Add a rectangle at `x`, `y` with width `w` and height `h`; returns the shape id.",
+    "capability": null,
+    "example": "local area = rx.image.add_area(0, 0, 100, 100)"
+  },
+  {
+    "path": "rx.image.add_line",
+    "namespace": "image",
+    "name": "add_line",
+    "signature": "(x0: integer, y0: integer, x1: integer, y1: integer): integer",
+    "doc": "Add a line from `(x0, y0)` to `(x1, y1)`; returns the shape id.",
+    "capability": null,
+    "example": "local line = rx.image.add_line(10, 20, 300, 20)"
+  },
+  {
+    "path": "rx.image.auto_range",
+    "namespace": "image",
+    "name": "auto_range",
+    "signature": "()",
+    "doc": "Let the colour range follow the image values.",
+    "capability": null,
+    "example": "rx.image.auto_range()"
+  },
+  {
+    "path": "rx.image.clear_overlays",
+    "namespace": "image",
+    "name": "clear_overlays",
+    "signature": "()",
+    "doc": "Removes every overlay of this script (handles and the `overlays` list).",
+    "capability": null,
+    "example": "rx.image.clear_overlays()"
+  },
+  {
+    "path": "rx.image.fit",
+    "namespace": "image",
+    "name": "fit",
+    "signature": "()",
+    "doc": "Fit the image into the view.",
+    "capability": null,
+    "example": "rx.image.fit()"
+  },
+  {
+    "path": "rx.image.move",
+    "namespace": "image",
+    "name": "move",
+    "signature": "(id: integer, x0: integer, y0: integer, x1: integer, y1: integer)",
+    "doc": "Move a shape to the corners `(x0, y0)` and `(x1, y1)`. A table with `{dx=, dy=}` translates it; `{x=, y=, w=, h=}` sets its bounds.",
+    "capability": null,
+    "example": "rx.image.move(line, {dx = 5, dy = 0})"
+  },
+  {
+    "path": "rx.image.overlay",
+    "namespace": "image",
+    "name": "overlay",
+    "signature": "(fields: {kind: 'text'|'marker'|'line'|'rect'|'circle', x?, y?, x0?, y0?, x1?, y1?, r?, text?, color?, fill?, width?, size?}): Overlay",
+    "doc": "Draws an overlay over the image stream until it is removed or the script stops (it keeps the script running). Coordinates are image pixels, `(x, y)` is the centre of pixel `(x, y)`, fractions are allowed: `text` and `marker` use `x, y` (the text's top-left corner), `circle` `x, y` and the radius `r` in pixels, `line` and `rect` `x0, y0, x1, y1`. `color` and `fill` are `'#rrggbb'`, `'#rrggbbaa'` or `{r, g, b [, a]}` (default yellow, no fill; `fill` is the background of a text). `width` (line width, default 1.5) and `size` (text height, default 14, or marker size, default 12) are screen points, so they stay the same at every zoom. Overlays follow zoom and pan, are drawn above the user's shapes and are neither selectable nor exported. Returns a handle with `set{...}` and `remove()`.",
+    "capability": null,
+    "example": "local cross = rx.image.overlay{kind = \"marker\", x = 320, y = 240, color = \"#00ff00\"}\nlocal label = rx.image.overlay{kind = \"text\", x = 330, y = 250, text = \"peak\", fill = \"#00000099\"}"
+  },
+  {
+    "path": "rx.image.overlays",
+    "namespace": "image",
+    "name": "overlays",
+    "signature": "(list: table[])",
+    "doc": "Replaces the overlays of the previous `overlays` call with this list, in one request (each entry like the fields of `overlay`). Use it for many overlays that change every frame, e.g. markers from a `frame_shown` hook; an empty list removes them. They are drawn below the overlays made with `overlay`, which stay. At most 10000 entries.",
+    "capability": null,
+    "example": "rx.on(\"frame_shown\", function()\n  local list = {}\n  for i = 0, 199 do\n    list[#list + 1] = {kind = \"marker\", x = (i * 37) % 640, y = (i * 53) % 480}\n  end\n  rx.image.overlays(list)\nend)"
+  },
+  {
+    "path": "rx.image.palettes",
+    "namespace": "image",
+    "name": "palettes",
+    "signature": "(): {string}",
+    "doc": "Names of the bundled palettes, in menu order, starting with the default `grey`. `grey`: linear grey scale, black to white, the default; `grey-inverted`: grey scale, white to black; `thermal`: black, violet, red, orange, yellow, white, like a thermal camera; `hot`: black, red, yellow, white; `rainbow`: saturated hues from blue to red; `spectrum`: black, violet, blue, cyan, green, yellow, red, white; `turbo`: smooth rainbow from dark blue to dark red, Google's turbo; `viridis`: perceptually uniform, dark blue to yellow; `magma`: perceptually uniform, black to light yellow through purple and pink; `inferno`: perceptually uniform, black to light yellow through purple and orange; `plasma`: perceptually uniform, blue to yellow through magenta; `bands-4`: 4 colour bands for contours; `bands-6`: 6 colour bands for contours; `bands-12`: 12 colour bands for contours; `bands-16`: 16 colour bands for contours; `red`: black, red, pale red; `green`: black, green, pale green; `blue`: black, blue, pale blue; `yellow`: black, yellow, pale yellow; `purple`: black, purple, pale purple; `ice`: black, dark blue, light blue, white; `bronze`: black, brown, orange, pale yellow; `diverging`: blue, white, red, for deviations around the middle of the range.",
+    "capability": null,
+    "example": "for _, name in ipairs(rx.image.palettes()) do print(name) end"
+  },
+  {
+    "path": "rx.image.readout",
+    "namespace": "image",
+    "name": "readout",
+    "signature": "(x: integer, y: integer): {x: integer, y: integer, value: integer, z: number}",
+    "doc": "Raw value and normed `z` of the pixel at `x`, `y` of the shown part.",
+    "capability": null,
+    "example": "local pixel = rx.image.readout(100, 20)\nprint(pixel.value, pixel.z)"
+  },
+  {
+    "path": "rx.image.remove",
+    "namespace": "image",
+    "name": "remove",
+    "signature": "(id: integer): boolean",
+    "doc": "Remove a script shape. Lines are also removed from every line plot.",
+    "capability": null,
+    "example": "rx.image.remove(line)"
+  },
+  {
+    "path": "rx.image.set_data_view",
+    "namespace": "image",
+    "name": "set_data_view",
+    "signature": "(part: integer|string)",
+    "doc": "Show part `part` of the image (0 = first) or the part with this label.",
+    "capability": null,
+    "example": "rx.image.set_data_view(0)"
+  },
+  {
+    "path": "rx.image.set_palette",
+    "namespace": "image",
+    "name": "set_palette",
+    "signature": "(name_or_path: string)",
+    "doc": "Use a bundled palette by name (see `rx.image.palettes`, case-insensitive) or load a `.pal` file. Former palette names (e.g. `\"IRON\"`, `\"greyscal\"`, `\"cntour12\"`) still work and select the closest bundled palette. Loading a file needs the `fs-read` permission for it.",
+    "capability": "fs-read",
+    "example": "rx.image.set_palette(\"thermal\")"
+  },
+  {
+    "path": "rx.image.set_range",
+    "namespace": "image",
+    "name": "set_range",
+    "signature": "(lo: integer, hi: integer)",
+    "doc": "Use the manual colour range `lo` to `hi` (inclusive).",
+    "capability": null,
+    "example": "rx.image.set_range(0, 4095)"
+  },
+  {
+    "path": "rx.image.set_scale",
+    "namespace": "image",
+    "name": "set_scale",
+    "signature": "(mode: string)",
+    "doc": "Scale the image: `\"S\"` (fit), `\"F\"` (fill) or `\"O\"` (original size).",
+    "capability": null,
+    "example": "rx.image.set_scale(\"S\")"
+  },
+  {
+    "path": "rx.image.shapes",
+    "namespace": "image",
+    "name": "shapes",
+    "signature": "(): {{id: integer, kind: string, start: {integer}, end: {integer}}}",
+    "doc": "All shapes made by scripts.",
+    "capability": null,
+    "example": "for _, shape in ipairs(rx.image.shapes()) do print(shape.id, shape.kind) end"
+  },
+  {
+    "path": "rx.image.zoom",
+    "namespace": "image",
+    "name": "zoom",
+    "signature": "(factor: number)",
+    "doc": "Show the image at this zoom (1 = original size). Switches to original size.",
+    "capability": null,
+    "example": "rx.image.zoom(2)"
+  },
+  {
+    "path": "rx.image.Overlay.remove",
+    "namespace": "image.Overlay",
+    "name": "remove",
+    "signature": "(self)",
+    "doc": "Removes the overlay from the image. Removing it twice does nothing.",
+    "capability": null,
+    "example": "marker:remove()"
+  },
+  {
+    "path": "rx.image.Overlay.set",
+    "namespace": "image.Overlay",
+    "name": "set",
+    "signature": "(self, fields: table)",
+    "doc": "Changes some fields of the overlay; the others keep their value (also `kind`). `fill = false` removes the fill.",
+    "capability": null,
+    "example": "label:set{text = string.format(\"%.1f\", value), color = \"#ff4040\"}"
+  },
+  {
+    "path": "rx.io.append_text",
+    "namespace": "io",
+    "name": "append_text",
+    "signature": "(path: string, text: string)",
+    "doc": "Appends UTF-8 text to a file, creating it if needed.",
+    "capability": "fs-write",
+    "example": "rx.io.append_text(\"/data/log.csv\", \"1,2,3\\n\")"
+  },
+  {
+    "path": "rx.io.data_dir",
+    "namespace": "io",
+    "name": "data_dir",
+    "signature": ": string",
+    "doc": "The script's writable folder below the user data directory. Needs no permission.",
+    "capability": null,
+    "example": "local dir = rx.io.data_dir()"
+  },
+  {
+    "path": "rx.io.exists",
+    "namespace": "io",
+    "name": "exists",
+    "signature": "(path: string): boolean",
+    "doc": "Whether a file or directory exists.",
+    "capability": "fs-read",
+    "example": "if rx.io.exists(\"/data/result.txt\") then print(\"there\") end"
+  },
+  {
+    "path": "rx.io.export",
+    "namespace": "io",
+    "name": "export",
+    "signature": "(path: string, format: string [, frame: Frame])",
+    "doc": "Exports `frame` (default: the shown image) as `bin`, `xyz` or `stl`, like File → Export Image.",
+    "capability": "fs-write",
+    "example": "rx.io.export(\"/data/cloud.xyz\", \"xyz\")"
+  },
+  {
+    "path": "rx.io.list_dir",
+    "namespace": "io",
+    "name": "list_dir",
+    "signature": "(path: string): string[]",
+    "doc": "The names in a directory, sorted.",
+    "capability": "fs-read",
+    "example": "for _, name in ipairs(rx.io.list_dir(\"/data\")) do print(name) end"
+  },
+  {
+    "path": "rx.io.mkdir",
+    "namespace": "io",
+    "name": "mkdir",
+    "signature": "(path: string)",
+    "doc": "Creates a directory and its missing parents.",
+    "capability": "fs-write",
+    "example": "rx.io.mkdir(\"/data/exports\")"
+  },
+  {
+    "path": "rx.io.open_gendc",
+    "namespace": "io",
+    "name": "open_gendc",
+    "signature": "(path: string): Frame",
+    "doc": "Opens a GenDC container like File → Open GenDC Container, shows it and returns it.",
+    "capability": "fs-read",
+    "example": "local frame = rx.io.open_gendc(\"/data/image.gendc\")"
+  },
+  {
+    "path": "rx.io.open_image",
+    "namespace": "io",
+    "name": "open_image",
+    "signature": "(path: string): Frame",
+    "doc": "Opens a TIFF like File → Open Graphics File, shows it and returns it.",
+    "capability": "fs-read",
+    "example": "local frame = rx.io.open_image(\"/data/image.tif\")"
+  },
+  {
+    "path": "rx.io.read_text",
+    "namespace": "io",
+    "name": "read_text",
+    "signature": "(path: string): string",
+    "doc": "Reads a UTF-8 text file.",
+    "capability": "fs-read",
+    "example": "local text = rx.io.read_text(\"/data/config.json\")"
+  },
+  {
+    "path": "rx.io.save_gendc",
+    "namespace": "io",
+    "name": "save_gendc",
+    "signature": "(path: string [, frame: Frame])",
+    "doc": "Saves `frame` (default: the shown image) as a GenDC container.",
+    "capability": "fs-write",
+    "example": "rx.io.save_gendc(\"/data/image.gendc\")"
+  },
+  {
+    "path": "rx.io.save_profile",
+    "namespace": "io",
+    "name": "save_profile",
+    "signature": "(profile: table, path: string, format: string)",
+    "doc": "Exports a line profile as `csv` or `json` with the same schema as the GUI. The profile is a table `{name, color, points}` or `{series = {…}, plotOptions = …, rects = …}`.",
+    "capability": "fs-write",
+    "example": "rx.io.save_profile({name = \"row\", points = {{0, 1}, {1, 2}}}, \"/data/profile.csv\", \"csv\")"
+  },
+  {
+    "path": "rx.io.save_tiff",
+    "namespace": "io",
+    "name": "save_tiff",
+    "signature": "(path: string [, frame: Frame])",
+    "doc": "Saves every part of `frame` (default: the shown image) as TIFF, like File → Save Image As Tiff.",
+    "capability": "fs-write",
+    "example": "rx.io.save_tiff(\"/data/image.tif\", rx.frame.current())"
+  },
+  {
+    "path": "rx.io.show",
+    "namespace": "io",
+    "name": "show",
+    "signature": "(frame: Frame)",
+    "doc": "Shows `frame` in the image view until the camera delivers a newer one.",
+    "capability": null,
+    "example": "rx.io.show(rx.frame.current())"
+  },
+  {
+    "path": "rx.io.write_text",
+    "namespace": "io",
+    "name": "write_text",
+    "signature": "(path: string, text: string)",
+    "doc": "Writes a UTF-8 text file, replacing it.",
+    "capability": "fs-write",
+    "example": "rx.io.write_text(\"/data/result.txt\", \"done\")"
+  },
+  {
+    "path": "rx.json.decode",
+    "namespace": "json",
+    "name": "decode",
+    "signature": "(text: string): any",
+    "doc": "Decodes JSON text. `null` becomes `rx.json.null`, not Lua `nil`.",
+    "capability": null,
+    "example": "local value = rx.json.decode(\"{\\\"gain\\\": 7}\")\nprint(value.gain)"
+  },
+  {
+    "path": "rx.json.encode",
+    "namespace": "json",
+    "name": "encode",
+    "signature": "(value: any [, opts: table]): string",
+    "doc": "Encodes a value as JSON. Arrays are tables with the keys 1..n; the empty table is `[]`. `null` is `rx.json.null`. Pretty by default; pass `{pretty = false}` for compact text.",
+    "capability": null,
+    "example": "local text = rx.json.encode({name = \"camera\", frames = 3}, {pretty = false})"
+  },
+  {
+    "path": "rx.json.null",
+    "namespace": "json",
+    "name": "null",
+    "signature": ": userdata",
+    "doc": "The JSON `null` value. It is not Lua `nil`, so it survives in arrays and objects.",
+    "capability": null,
+    "example": "local value = rx.json.decode(\"[1, null, 2]\")"
+  },
+  {
+    "path": "rx.ui.button",
+    "namespace": "ui",
+    "name": "button",
+    "signature": "(props: table): table",
+    "doc": "Button. Handler: `on_click`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.button{text = 'Go', on_click = function() print('clicked') end}"
+  },
+  {
+    "path": "rx.ui.checkbox",
+    "namespace": "ui",
+    "name": "checkbox",
+    "signature": "(props: table): table",
+    "doc": "Check box. Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.checkbox{text = 'Enabled', value = true, on_change = function(on) print(on) end}"
+  },
+  {
+    "path": "rx.ui.collapsing",
+    "namespace": "ui",
+    "name": "collapsing",
+    "signature": "(props: table): table",
+    "doc": "Children below a header that folds them. `open` is the first state. `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.collapsing{title = 'Details', open = true, children = {rx.ui.label{text = 'Hi'}}}"
+  },
+  {
+    "path": "rx.ui.combo",
+    "namespace": "ui",
+    "name": "combo",
+    "signature": "(props: table): table",
+    "doc": "Drop-down list of `options`. Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.combo{value = 'A', options = {'A', 'B'}, on_change = function(v) print(v) end}"
+  },
+  {
+    "path": "rx.ui.context_menu",
+    "namespace": "ui",
+    "name": "context_menu",
+    "signature": "(opts: {target: 'image'|'view'|'feature', label: string, on_click: function}): Extension",
+    "doc": "Adds an entry to a context menu. `on_click(ctx)` gets `{x, y, part}` for the image, `{view = id}` for a view and `{feature = name}` for a feature.",
+    "capability": null,
+    "example": "rx.ui.context_menu{target = \"image\", label = \"Print value\", on_click = function(c)\n  print(rx.frame.current():get(c.part, c.x, c.y))\nend}"
+  },
+  {
+    "path": "rx.ui.details_tab",
+    "namespace": "ui",
+    "name": "details_tab",
+    "signature": "(opts: {title?: string, children: table}): Extension",
+    "doc": "Adds a tab to the Details drawer. `title` and `children` are taken from the table.",
+    "capability": null,
+    "example": "rx.ui.details_tab{title = \"Mine\", children = {rx.ui.label{text = \"Hello\"}}}"
+  },
+  {
+    "path": "rx.ui.drag_value",
+    "namespace": "ui",
+    "name": "drag_value",
+    "signature": "(props: table): table",
+    "doc": "Number to drag or type. Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.drag_value{value = 1, min = 0, max = 100, integer = true}"
+  },
+  {
+    "path": "rx.ui.feature_panel_section",
+    "namespace": "ui",
+    "name": "feature_panel_section",
+    "signature": "(opts: {title?: string, children: table}): Extension",
+    "doc": "Adds a section below the feature rows. `title` and `children` are taken from the table.",
+    "capability": null,
+    "example": "rx.ui.feature_panel_section{title = \"Mine\", children = {rx.ui.label{text = \"Hello\"}}}"
+  },
+  {
+    "path": "rx.ui.get",
+    "namespace": "ui",
+    "name": "get",
+    "signature": "(id: string): Window?",
+    "doc": "The open window or panel with this id.",
+    "capability": null,
+    "example": "local w = rx.ui.get('tools')"
+  },
+  {
+    "path": "rx.ui.grid",
+    "namespace": "ui",
+    "name": "grid",
+    "signature": "(props: table): table",
+    "doc": "Children in rows of `columns` (default 2). `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.grid{columns = 2, children = {rx.ui.label{text = 'A'}, rx.ui.label{text = 'B'}}}"
+  },
+  {
+    "path": "rx.ui.group",
+    "namespace": "ui",
+    "name": "group",
+    "signature": "(props: table): table",
+    "doc": "Children in a frame. `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.group{title = 'Settings', children = {rx.ui.label{text = 'Hi'}}}"
+  },
+  {
+    "path": "rx.ui.horizontal",
+    "namespace": "ui",
+    "name": "horizontal",
+    "signature": "(props: table): table",
+    "doc": "Children next to each other. `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.horizontal{children = {rx.ui.button{text = 'A'}, rx.ui.button{text = 'B'}}}"
+  },
+  {
+    "path": "rx.ui.image",
+    "namespace": "ui",
+    "name": "image",
+    "signature": "(props: table): table",
+    "doc": "Image from the bytes of a PNG file. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.image{png = png_bytes, width = 96, height = 96}"
+  },
+  {
+    "path": "rx.ui.label",
+    "namespace": "ui",
+    "name": "label",
+    "signature": "(props: table): table",
+    "doc": "Text. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.label{text = 'Hello'}"
+  },
+  {
+    "path": "rx.ui.menu",
+    "namespace": "ui",
+    "name": "menu",
+    "signature": "(opts: {path: string, shortcut?: string, on_click: function}): Extension",
+    "doc": "Adds a menu entry. `path` uses '/' for submenus, e.g. \"Tools/My entry\". `shortcut` is e.g. \"Ctrl+Shift+L\". Built-in shortcuts cannot be replaced.",
+    "capability": null,
+    "example": "rx.ui.menu{path = \"Tools/Snapshot\", shortcut = \"Ctrl+Shift+S\",\n  on_click = function() rx.camera.snapshot() end}"
+  },
+  {
+    "path": "rx.ui.panel",
+    "namespace": "ui",
+    "name": "panel",
+    "signature": "(props: table): Window",
+    "doc": "Opens a panel at `side` `left`, `right` (default) or `bottom` of the main window, or `float`. `children` is a list of widgets. Handler: `on_close`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "local p = rx.ui.panel{id = 'tools', title = 'Tools', side = 'right', children = {rx.ui.label{text = 'Hi'}}}"
+  },
+  {
+    "path": "rx.ui.plot",
+    "namespace": "ui",
+    "name": "plot",
+    "signature": "(props: table): table",
+    "doc": "Line plot of `series = {{name=, x={…}, y={…}}, …}`; without `x` the points are numbered. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.plot{height = 120, series = {{name = 'line', y = {1, 2, 3}}}}"
+  },
+  {
+    "path": "rx.ui.progress",
+    "namespace": "ui",
+    "name": "progress",
+    "signature": "(props: table): table",
+    "doc": "Progress bar; `value` from 0 to 1. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.progress{value = 0.4, text = 'Working'}"
+  },
+  {
+    "path": "rx.ui.radio",
+    "namespace": "ui",
+    "name": "radio",
+    "signature": "(props: table): table",
+    "doc": "One radio button per option. Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.radio{value = 'A', options = {'A', 'B'}, on_change = function(v) print(v) end}"
+  },
+  {
+    "path": "rx.ui.scroll",
+    "namespace": "ui",
+    "name": "scroll",
+    "signature": "(props: table): table",
+    "doc": "Scrolls its children if they are higher than `height` (default 200). `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.scroll{height = 100, children = {rx.ui.label{text = 'Hi'}}}"
+  },
+  {
+    "path": "rx.ui.separator",
+    "namespace": "ui",
+    "name": "separator",
+    "signature": "(props: table): table",
+    "doc": "Line. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.separator{}"
+  },
+  {
+    "path": "rx.ui.slider",
+    "namespace": "ui",
+    "name": "slider",
+    "signature": "(props: table): table",
+    "doc": "Slider from `min` (default 0) to `max` (default 1; 100 with `integer`). Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.slider{value = 5, min = 0, max = 10, on_change = function(v) print(v) end}"
+  },
+  {
+    "path": "rx.ui.table",
+    "namespace": "ui",
+    "name": "table",
+    "signature": "(props: table): table",
+    "doc": "Table with the titles `columns` and `rows = {{cell, …}, …}`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.table{columns = {'Name', 'Value'}, rows = {{'Width', 2048}}, height = 80}"
+  },
+  {
+    "path": "rx.ui.tabs",
+    "namespace": "ui",
+    "name": "tabs",
+    "signature": "(props: table): table",
+    "doc": "One child per tab; `options` are the tab titles, `value` is the selected one. `children` is a list of widgets. Handler: `on_change`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.tabs{options = {'A', 'B'}, children = {rx.ui.label{text = 'one'}, rx.ui.label{text = 'two'}}}"
+  },
+  {
+    "path": "rx.ui.text_edit",
+    "namespace": "ui",
+    "name": "text_edit",
+    "signature": "(props: table): table",
+    "doc": "Text input. Enter submits a single-line one. Handler: `on_change`. Handler: `on_submit`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.text_edit{hint = 'Name', on_submit = function(text) print(text) end}"
+  },
+  {
+    "path": "rx.ui.toolbar_button",
+    "namespace": "ui",
+    "name": "toolbar_button",
+    "signature": "(opts: {icon?: string, tooltip?: string, on_click: function}): Extension",
+    "doc": "Adds a button to the main toolbar.",
+    "capability": null,
+    "example": "rx.ui.toolbar_button{icon = \"📷\", tooltip = \"Snapshot\",\n  on_click = function() rx.camera.snapshot() end}"
+  },
+  {
+    "path": "rx.ui.vertical",
+    "namespace": "ui",
+    "name": "vertical",
+    "signature": "(props: table): table",
+    "doc": "Children below each other. `children` is a list of widgets. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "rx.ui.vertical{children = {rx.ui.label{text = 'one'}, rx.ui.label{text = 'two'}}}"
+  },
+  {
+    "path": "rx.ui.window",
+    "namespace": "ui",
+    "name": "window",
+    "signature": "(props: table): Window",
+    "doc": "Opens a floating window. `width` and `height` are its first size. `children` is a list of widgets. Handler: `on_close`. Also `id`, `enabled`, `visible`, `tooltip`.",
+    "capability": null,
+    "example": "local w = rx.ui.window{id = 'main', title = 'Hello', children = {rx.ui.label{text = 'Hi'}}}"
+  },
+  {
+    "path": "rx.ui.Extension.remove",
+    "namespace": "ui.Extension",
+    "name": "remove",
+    "signature": "(self)",
+    "doc": "Removes the contributed element from the GUI.",
+    "capability": null,
+    "example": "local entry = rx.ui.menu{path = \"Tools/Hello\", on_click = function() end}\nentry:remove()"
+  },
+  {
+    "path": "rx.ui.Window.close",
+    "namespace": "ui.Window",
+    "name": "close",
+    "signature": "(self)",
+    "doc": "Closes the window, without calling `on_close`.",
+    "capability": null,
+    "example": "w:close()"
+  },
+  {
+    "path": "rx.ui.Window.set_children",
+    "namespace": "ui.Window",
+    "name": "set_children",
+    "signature": "(self, id: string, children: table): boolean",
+    "doc": "Replaces the children of a container. Only differences reach the window: widgets with the same id (or, without ids, the same position) and kind stay, and inputs keep their value unless a new one is given. `false` if the window is closed.",
+    "capability": null,
+    "example": "w:set_children('list', {rx.ui.label{text = 'first'}, rx.ui.label{text = 'second'}})"
+  },
+  {
+    "path": "rx.ui.Window.update",
+    "namespace": "ui.Window",
+    "name": "update",
+    "signature": "(self, id: string, props: table): boolean",
+    "doc": "Changes properties and handlers of a widget. `false` if the window is closed.",
+    "capability": null,
+    "example": "w:update('label1', {text = 'Changed'})"
+  },
+  {
+    "path": "rx.ui.Window.value",
+    "namespace": "ui.Window",
+    "name": "value",
+    "signature": "(self, id: string): any",
+    "doc": "The current value of an input widget. `nil` if the window is closed.",
+    "capability": null,
+    "example": "local value = w:value('slider')"
+  },
+  {
+    "path": "rx.ui.layout.apply",
+    "namespace": "ui.layout",
+    "name": "apply",
+    "signature": "(layout: table)",
+    "doc": "Applies a layout from `get()` / `load()`. Missing views and plugins are skipped. Its `hidden` parts replace those of the previous layout.",
+    "capability": "app-control",
+    "example": "rx.ui.layout.apply(rx.ui.layout.load(\"inspection\"))"
+  },
+  {
+    "path": "rx.ui.layout.get",
+    "namespace": "ui.layout",
+    "name": "get",
+    "signature": "(): table",
+    "doc": "The current layout: panels, panel widths, plot-area split, views, script panels and the hidden stock parts (`hidden`, see `rx.ui.stock`).",
+    "capability": null,
+    "example": "local layout = rx.ui.layout.get()\nprint(rx.json.encode(layout))"
+  },
+  {
+    "path": "rx.ui.layout.list",
+    "namespace": "ui.layout",
+    "name": "list",
+    "signature": "(): string[]",
+    "doc": "Names of the saved layouts.",
+    "capability": null,
+    "example": "for _, name in ipairs(rx.ui.layout.list()) do print(name) end"
+  },
+  {
+    "path": "rx.ui.layout.load",
+    "namespace": "ui.layout",
+    "name": "load",
+    "signature": "(name: string): table",
+    "doc": "Loads a saved layout; it is returned, not applied (see `apply`).",
+    "capability": null,
+    "example": "local layout = rx.ui.layout.load(\"inspection\")"
+  },
+  {
+    "path": "rx.ui.layout.save",
+    "namespace": "ui.layout",
+    "name": "save",
+    "signature": "(name: string): string",
+    "doc": "Saves the current layout below the app's storage folder; returns the sanitized name.",
+    "capability": "app-control",
+    "example": "rx.ui.layout.save(\"inspection\")"
+  },
+  {
+    "path": "rx.ui.stock.central",
+    "namespace": "ui.stock",
+    "name": "central",
+    "signature": "(opts: {mode: 'views' | 'image' | 'script', children?: table}): Window?",
+    "doc": "Chooses what the central area shows: `views` the stock image and analysis views, `image` only the image stream (no tabs, view headers or image toolbar; zoom, pan, tools and the pixel readout keep working), `script` the widget tree `children` with its events. For `script` it returns a `Window` handle (`update`, `set_children`, `value`); the next call replaces the tree. The views keep their settings and the stream keeps running meanwhile. The last script that sets a mode wins; when it stops, and on Ctrl+Shift+F12, the area shows the views again.",
+    "capability": null,
+    "example": "local wizard = rx.ui.stock.central{mode = 'script', children = {\n  rx.ui.label{id = 'step', text = 'Step 1: connect the camera'},\n  rx.ui.button{text = 'Next', on_click = function()\n    rx.ui.stock.central{mode = 'image'}\n  end},\n}}"
+  },
+  {
+    "path": "rx.ui.stock.hide",
+    "namespace": "ui.stock",
+    "name": "hide",
+    "signature": "(ids: string | string[])",
+    "doc": "Hides stock parts while the script runs. An unknown id is an error naming it. Ctrl+Shift+F12 always brings the standard GUI back.",
+    "capability": null,
+    "example": "rx.ui.stock.hide{\"header.menu\", \"stream_bar.snapshot\", \"image.toolbar.palette\"}"
+  },
+  {
+    "path": "rx.ui.stock.insert",
+    "namespace": "ui.stock",
+    "name": "insert",
+    "signature": "(opts: {at: 'header' | 'stream_bar' | 'status_bar' | 'image.toolbar', children: table}): Insert",
+    "doc": "Puts script widgets (the `rx.ui` widget tree, with the same handlers as in windows) into a stock bar: `header` (menu row, after the menus), `stream_bar` (after Snapshot), `status_bar` (right part) or `image.toolbar` (end of the image view toolbar). Several inserts in one slot keep their order. They are hidden with their bar (`rx.ui.stock.hide`) and removed when the script stops. An unknown slot is an error naming it.",
+    "capability": null,
+    "example": "local bar = rx.ui.stock.insert{at = \"stream_bar\", children = {\n  rx.ui.button{text = \"Grab 10\", on_click = function() print(\"grab\") end},\n  rx.ui.label{id = \"count\", text = \"0 frames\"},\n}}\nbar:update(\"count\", {text = \"10 frames\"})"
+  },
+  {
+    "path": "rx.ui.stock.list",
+    "namespace": "ui.stock",
+    "name": "list",
+    "signature": "(): {id: string, description: string, shown: boolean}[]",
+    "doc": "Every stock part of the main window: its id, what it is and whether it is shown now. Ids are dotted; hiding a part hides the parts below it (`header` hides `header.menu.file`).",
+    "capability": null,
+    "example": "for _, part in ipairs(rx.ui.stock.list()) do\n  print(part.id, part.shown, part.description)\nend"
+  },
+  {
+    "path": "rx.ui.stock.show",
+    "namespace": "ui.stock",
+    "name": "show",
+    "signature": "(ids: string | string[])",
+    "doc": "Shows stock parts this script hid. A part another script or the applied layout hides stays hidden.",
+    "capability": null,
+    "example": "rx.ui.stock.show(\"header.menu\")"
+  },
+  {
+    "path": "rx.ui.stock.Insert.remove",
+    "namespace": "ui.stock.Insert",
+    "name": "remove",
+    "signature": "(self)",
+    "doc": "Removes the inserted widgets from their bar.",
+    "capability": null,
+    "example": "bar:remove()"
+  },
+  {
+    "path": "rx.ui.stock.Insert.set_children",
+    "namespace": "ui.stock.Insert",
+    "name": "set_children",
+    "signature": "(self, id: string, children: table): boolean",
+    "doc": "Replaces the children of a container, like `Window:set_children`. The insert's own top level has the id `stock<n>` (`n` is the handle's `id`). `false` if it is removed.",
+    "capability": null,
+    "example": "bar:set_children(\"stock\" .. bar.id, {rx.ui.label{text = \"Done\"}})"
+  },
+  {
+    "path": "rx.ui.stock.Insert.update",
+    "namespace": "ui.stock.Insert",
+    "name": "update",
+    "signature": "(self, id: string, props: table): boolean",
+    "doc": "Changes properties and handlers of an inserted widget. `false` if it is removed.",
+    "capability": null,
+    "example": "bar:update(\"count\", {text = \"10 frames\"})"
+  },
+  {
+    "path": "rx.ui.stock.Insert.value",
+    "namespace": "ui.stock.Insert",
+    "name": "value",
+    "signature": "(self, id: string): any",
+    "doc": "The current value of an inserted input widget. `nil` if it is removed.",
+    "capability": null,
+    "example": "local level = bar:value(\"level\")"
+  },
+  {
+    "path": "rx.view.close",
+    "namespace": "view",
+    "name": "close",
+    "signature": "(id: integer)",
+    "doc": "Close an analysis view.",
+    "capability": null,
+    "example": "rx.view.close(view)"
+  },
+  {
+    "path": "rx.view.export",
+    "namespace": "view",
+    "name": "export",
+    "signature": "(id: integer, path: string, format: string)",
+    "doc": "Export a line plot as `csv` or `json` to `path`. Needs the `fs-write` permission for the file.",
+    "capability": "fs-write",
+    "example": "rx.view.export(view, \"/data/plot.csv\", \"csv\")"
+  },
+  {
+    "path": "rx.view.list",
+    "namespace": "view",
+    "name": "list",
+    "signature": "(): {{id: integer, kind: string, title: string, shapes: table}}",
+    "doc": "All open analysis views.",
+    "capability": null,
+    "example": "for _, view in ipairs(rx.view.list()) do print(view.id, view.kind) end"
+  },
+  {
+    "path": "rx.view.open",
+    "namespace": "view",
+    "name": "open",
+    "signature": "(kind: string [, settings: table]): integer",
+    "doc": "Open `lineplot`, `statistics` or `3d`; returns the view id. `settings.shape` is a shape id from `rx.image`; the other keys are the same as `rx.view.set`.",
+    "capability": null,
+    "example": "local view = rx.view.open(\"lineplot\", {auto_update = false})"
+  },
+  {
+    "path": "rx.view.reset_aoi",
+    "namespace": "view",
+    "name": "reset_aoi",
+    "signature": "()",
+    "doc": "Reset the camera AOI to the full sensor. Needs `camera-write`.",
+    "capability": "camera-write",
+    "example": "rx.view.reset_aoi()"
+  },
+  {
+    "path": "rx.view.set",
+    "namespace": "view",
+    "name": "set",
+    "signature": "(id: integer, settings: table)",
+    "doc": "Change some settings of a view; the keys not given keep their value.",
+    "capability": null,
+    "example": "rx.view.set(view, {auto_update = true})"
+  },
+  {
+    "path": "rx.view.set_aoi",
+    "namespace": "view",
+    "name": "set_aoi",
+    "signature": "(shape: integer)",
+    "doc": "Set the camera AOI to the bounds of a script shape. Needs `camera-write`.",
+    "capability": "camera-write",
+    "example": "rx.view.set_aoi(area)"
+  },
+  {
+    "path": "rx.view.settings",
+    "namespace": "view",
+    "name": "settings",
+    "signature": "(id: integer): table",
+    "doc": "The settings of a view (auto update, mode, ranges, 3D mode, …).",
+    "capability": null,
+    "example": "local settings = rx.view.settings(view)"
+  },
+  {
+    "path": "rx.view.wizard",
+    "namespace": "view",
+    "name": "wizard",
+    "signature": "(kind: string)",
+    "doc": "Open the `image` or `3d` wizard.",
+    "capability": null,
+    "example": "rx.view.wizard(\"image\")"
+  }
+]

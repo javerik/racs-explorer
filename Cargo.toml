@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = ["app", "crates/*"]
+# progress-site is a local dev tool with its own workspace and Cargo.lock, so the GitHub sync can leave it out
+# (#48): cargo run --manifest-path tools/progress-site/Cargo.toml
+exclude = ["tools/progress-site"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# Pinned to the tag the project is built on (ADR 0002). Do not bump without a new ADR.
+aravis-port = { git = "https://github.com/javerik/aravis-port", tag = "v0.3.0" }
+aravis-port-fakecamera = { git = "https://github.com/javerik/aravis-port", tag = "v0.3.0" }
+rx-data = { path = "crates/rx-data" }
+rx-camera = { path = "crates/rx-camera" }
+rx-io = { path = "crates/rx-io" }
+rx-token = { path = "crates/rx-token" }
+rx-metric = { path = "crates/rx-metric" }
+rx-script = { path = "crates/rx-script" }
+rx-llm = { path = "crates/rx-llm" }
+rx-agent = { path = "crates/rx-agent" }
+directories = "6"
+# Pure-Rust Secret Service (zbus) on Linux: no libdbus C library needed to build.
+keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust", "windows-native"] }
+rx-plugin = { path = "crates/rx-plugin" }
+eframe = "0.38"
+egui = "0.38"
+egui_plot = "0.39"
+log = "0.4"
+env_logger = "0.11"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+# Plugin packages (issue #15).
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+toml = "0.8"
+semver = { version = "1", features = ["serde"] }
+base64 = "0.22"
+hex = "0.4"
+# Script engine (ADR 0006). `std` compiles the io/os libraries in, but rx-script never opens them.
+rust-lua = { version = "2.0.2", default-features = false, features = ["std", "libs", "compiler"] }
+# HTTP for `rx.http` (#13) and `rx-llm` (#25): pure Rust TLS, no OpenSSL.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# Markdown of AI chat answers (GitHub tables, task lists, strikethrough). Parser only, no HTML.
+pulldown-cmark = { version = "0.13", default-features = false }
+
+[profile.dev.package."*"]
+opt-level = 2

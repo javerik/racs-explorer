@@ -1,0 +1,173 @@
+# GitHub Actions CI for racs-explorer (#49): the same checks and builds as .gitlab-ci.yml, without the
+# GitLab-only parts (report widgets, runner tags, package registry, GitLab releases). Runs on pushes to
+# main (the squash commits from the GitLab sync job, #51) and on pull requests. release.yml calls it
+# with environment "release" so the build jobs can sign the example plugins on tags.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      environment:
+        description: >-
+          GitHub environment of the build jobs. "release" (only allowed on tags v*) gives them
+          RX_FACTORY_SIGNING_KEY; empty builds unsigned plugins.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  # Same toolchain image and tool versions as .gitlab-ci.yml.
+  NEXTEST_VERSION: "0.9.146"
+  LLVM_COV_VERSION: "0.9.1"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+
+  # Clean-room check (#44): no tracked file names the former reference product or its vendor.
+  clean-room:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-clean-room.sh
+
+  clippy:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry/index/
+            /usr/local/cargo/registry/cache/
+            /usr/local/cargo/git/db/
+            target/
+          key: clippy-${{ hashFiles('Cargo.lock') }}
+          restore-keys: clippy-
+      - run: rustup component add clippy
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # Tests once, instrumented, with the 80 % line minimum (#29). Like GitLab, only the registry is
+  # cached: the instrumented build has its own target dir.
+  test:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry/index/
+            /usr/local/cargo/registry/cache/
+            /usr/local/cargo/git/db/
+          key: test-registry-${{ hashFiles('Cargo.lock') }}
+          restore-keys: test-registry-
+      - name: Install cargo-nextest and cargo-llvm-cov
+        run: |
+          rustup component add llvm-tools-preview
+          curl -LsSf "https://get.nexte.st/$NEXTEST_VERSION/linux" | tar zxf - -C /usr/local/cargo/bin
+          curl -LsSf "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v$LLVM_COV_VERSION/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz" | tar zxf - -C /usr/local/cargo/bin
+      - run: bash scripts/test-report.sh
+      - name: Coverage summary
+        if: always()
+        run: if [ -f coverage-summary.txt ]; then cat coverage-summary.txt >>"$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            junit.xml
+            coverage.xml
+            coverage-summary.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  build-linux:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    environment: ${{ inputs.environment }}
+    env:
+      RX_FACTORY_SIGNING_KEY: ${{ secrets.RX_FACTORY_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry/index/
+            /usr/local/cargo/registry/cache/
+            /usr/local/cargo/git/db/
+            target/
+          key: build-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: build-linux-
+      - run: cargo build --release -p racs-explorer
+      - run: cargo build --release -p rx-plugin
+      # Signed on tags when the key is available (environment "release"), unsigned otherwise.
+      - run: bash scripts/package-plugins.sh auto
+      - run: bash scripts/third-party.sh dist/THIRD-PARTY-NOTICES.md
+      - run: cp LICENSE-MIT LICENSE-APACHE dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-linux
+          path: |
+            target/release/racs-explorer
+            dist/plugins/
+            dist/THIRD-PARTY-NOTICES.md
+            dist/LICENSE-*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    environment: ${{ inputs.environment }}
+    env:
+      RX_FACTORY_SIGNING_KEY: ${{ secrets.RX_FACTORY_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry/index/
+            /usr/local/cargo/registry/cache/
+            /usr/local/cargo/git/db/
+            target/
+          key: build-windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: build-windows-
+      - name: Install MinGW and the Windows target
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 zip
+          rustup target add x86_64-pc-windows-gnu
+      # Check the whole workspace for Windows problems, then build the GUI artifact.
+      - run: cargo check --workspace --all-targets --target x86_64-pc-windows-gnu
+      - run: cargo build --release -p racs-explorer --target x86_64-pc-windows-gnu
+      - run: cargo build --release -p rx-plugin
+      - run: bash scripts/package-plugins.sh auto
+      - name: Pack the Windows build
+        run: |
+          mkdir -p dist
+          bash scripts/third-party.sh dist/THIRD-PARTY-NOTICES.md
+          cp LICENSE-MIT LICENSE-APACHE dist/
+          cp target/x86_64-pc-windows-gnu/release/racs-explorer.exe dist/
+          # Rust's windows-gnu output needs the MinGW runtime DLLs next to it.
+          find /usr/x86_64-w64-mingw32 -name '*.dll' -exec cp -n {} dist/ \;
+          (cd dist && zip -r ../racs-explorer-windows-x86_64.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-windows
+          path: racs-explorer-windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,26 @@
+[package]
+name = "rx-camera"
+description = "Camera layer on aravis-port v0.3.0: discovery, features, file access, events, acquisition"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+aravis-port.workspace = true
+aravis-port-fakecamera = { workspace = true, optional = true }
+rx-data.workspace = true
+rx-io.workspace = true
+log.workspace = true
+thiserror.workspace = true
+if-addrs = "0.15"
+# Same version aravis-port-genicam uses, so only one copy is built.
+quick-xml = "0.36"
+crossbeam-channel = "0.5"
+
+[features]
+# In-process fake camera for development (`racs-explorer --fake`) and tests.
+fake = ["dep:aravis-port-fakecamera"]
+
+[dev-dependencies]
+aravis-port-fakecamera.workspace = true

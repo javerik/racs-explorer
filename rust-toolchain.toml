@@ -1,0 +1,4 @@
+[toolchain]
+# eframe 0.38 needs Rust >= 1.95; 1.99 is installed locally.
+channel = "1.99"
+components = ["rustfmt", "clippy"]

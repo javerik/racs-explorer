@@ -1,0 +1,136 @@
+# GitHub release for racs-explorer (#49): a tag vX.Y.Z or vX.Y.Z-PRE (pushed by the GitLab sync job,
+# #51) checks the tag, runs the CI checks and builds (ci.yml, signing the example plugins with the key
+# of the "release" environment), packs the Linux tar.gz, the Windows zip and SHA256SUMS with the same
+# scripts as GitLab, and publishes them as a GitHub release. docs/releasing.md, "GitHub releases".
+#
+# Run it by hand (Actions > Release > Run workflow) with dry_run to build the packages without
+# publishing. Started from a tag ref, it signs like a real release; started from main, the plugins
+# stay unsigned (RX_RELEASE_ALLOW_UNSIGNED=1), because the environment only admits tags v*.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release (vX.Y.Z or vX.Y.Z-PRE); empty = the selected ref when it is a tag
+        type: string
+        default: ""
+      dry_run:
+        description: Build and package only, do not publish
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One run per tag; a newer run must not cancel a half-published release.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG_INPUT: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    outputs:
+      version: ${{ steps.env.outputs.RELEASE_VERSION }}
+      tag: ${{ steps.env.outputs.RELEASE_TAG }}
+      prerelease: ${{ steps.env.outputs.RELEASE_PRERELEASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history for `git merge-base --is-ancestor <tag commit> origin/main`.
+          fetch-depth: 0
+      - name: Check the tag
+        env:
+          # The GitLab sync puts release tags on main (squash commits), not on master.
+          RX_RELEASE_MASTER_REF: origin/main
+          RX_RELEASE_ALLOW_UNSIGNED: ${{ github.ref_type != 'tag' && '1' || '' }}
+          RX_FACTORY_SIGNING_KEY: ${{ secrets.RX_FACTORY_SIGNING_KEY }}
+        run: |
+          bash scripts/release-check.sh "$RELEASE_TAG_INPUT" .
+          cat release-notes.md >>"$GITHUB_STEP_SUMMARY"
+      - id: env
+        run: cat release.env >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: |
+            release-notes.md
+            release.env
+          retention-days: 30
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+
+  package:
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    container: rust:1.99-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-windows
+      - name: Install zip
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends zip unzip
+      - name: Pack
+        env:
+          RX_RELEASE_ALLOW_UNSIGNED: ${{ github.ref_type != 'tag' && '1' || '' }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          # Artifacts lose the executable bit.
+          chmod 755 target/release/racs-explorer
+          bash scripts/release-package.sh "$VERSION" release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [check, package]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-packages
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          # GitHub marks pre-releases itself, so the name has no "(Pre-release)" suffix; the notes
+          # keep the pre-release line from release-check.sh.
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "racs-explorer $VERSION" \
+            --notes-file release-notes.md "${flags[@]}" \
+            "release/racs-explorer-$VERSION-linux-x86_64.tar.gz" \
+            "release/racs-explorer-$VERSION-windows-x86_64.zip" \
+            release/SHA256SUMS

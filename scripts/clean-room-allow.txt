@@ -1,0 +1,2 @@
+# Exceptions for scripts/check-clean-room.sh: extended regexes matched against `path:line:text` of a hit.
+# Keep this list short and explain each entry.

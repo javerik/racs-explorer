@@ -1,0 +1,19 @@
+[package]
+name = "rx-agent"
+description = "Tools, approval policy and instructions for AI agents that use racs-explorer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+log.workspace = true
+rand.workspace = true
+rx-script.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny_http = "0.12"
+
+[dev-dependencies]
+ureq.workspace = true

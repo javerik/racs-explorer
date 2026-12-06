@@ -1,0 +1,12 @@
+id = "dev.javerik.racs.snapshot-stats"
+name = "Snapshot statistics"
+version = "1.0.0"
+author = "Javerik"
+description = "Takes a snapshot and shows the statistics of its first part in a small window."
+entry = "main.lua"
+api_version = "^1.0"
+autostart = false
+
+# `rx.camera.snapshot()` grabs a frame, which is a camera write action.
+[[capabilities]]
+kind = "camera-write"

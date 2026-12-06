@@ -1,0 +1,10 @@
+id = "dev.javerik.racs.profile-logger"
+name = "Profile logger"
+version = "1.0.0"
+author = "Javerik"
+description = "Appends the profile along the middle row of every shown frame to a CSV file."
+entry = "main.lua"
+api_version = "^1.0"
+autostart = false
+
+# `rx.io.data_dir()` is the plugin's own writable folder and needs no capability.

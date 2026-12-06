@@ -1,0 +1,26 @@
+# License policy for the generated third-party notices (scripts/third-party.sh).
+#
+# Only licenses that occur in the dependency tree are accepted. `cargo about generate --fail`
+# fails the build when a dependency uses a license that is missing here or cannot be identified.
+# Both release platforms, so Windows-only dependencies are listed too.
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]
+
+accepted = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-1-Clause",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
