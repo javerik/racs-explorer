@@ -41,6 +41,10 @@ jobs:
     container: rust:1.99-bookworm
     steps:
       - uses: actions/checkout@v4
+      # The rust image runs as root, the checkout belongs to the runner user: without this, git
+      # refuses the repository ("dubious ownership", exit 128).
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: bash scripts/check-clean-room.sh
 
   clippy:

@@ -47,6 +47,10 @@ jobs:
         with:
           # Full history for `git merge-base --is-ancestor <tag commit> origin/main`.
           fetch-depth: 0
+      # The rust image runs as root, the checkout belongs to the runner user: without this, git
+      # refuses the repository ("dubious ownership", exit 128).
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check the tag
         env:
           # The GitLab sync puts release tags on main (squash commits), not on master.

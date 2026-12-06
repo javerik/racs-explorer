@@ -8,8 +8,18 @@ cd "$(dirname "$0")/.."
 words='cxexplorer|cx3d|cxsdk|cx_sdk|at-solutionpackage|automation technology|automationtechnology'
 allow=scripts/clean-room-allow.txt
 
-hits="$( { git grep -n -I -i -E "$words" -- . ':!scripts/check-clean-room.sh' || true
-           git grep -n -I -P "\bAT('s)?\b" -- . ':!scripts/check-clean-room.sh' || true; } | sort -u )"
+# git grep exits 1 for "no match"; anything above is an error (not a repository, "dubious ownership"
+# in a CI container) and must fail the check instead of passing it with no hits.
+tracked_grep() {
+  local rc=0
+  git grep -n -I "$@" -- . ':!scripts/check-clean-room.sh' || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "clean-room check: git grep failed (exit $rc)" >&2
+    return "$rc"
+  fi
+}
+hits="$( { tracked_grep -i -E "$words" || exit
+           tracked_grep -P "\bAT('s)?\b" || exit; } | sort -u )"
 if [ -f "$allow" ] && [ -n "$hits" ]; then
   hits="$(printf '%s\n' "$hits" | grep -v -E -f <(grep -v -E '^\s*(#|$)' "$allow") || true)"
 fi
