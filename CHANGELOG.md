@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The Display tile and the Info panel show the screen refresh rate when it limits the display rate, e.g.
+  "60 fps · screen 60 Hz" for a 98 FPS camera on a 60 Hz monitor (#52)
 - GitHub Actions: CI with the same checks and builds as GitLab, and GitHub releases from tags `v*` with signed
   packages and `SHA256SUMS` (`.github/workflows/`, docs/releasing.md "GitHub releases") (#49)
 - Manual GitLab job `sync:upstream` publishes `master` and release tags to `github.com/javerik/racs-explorer` as
@@ -15,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Publishing to GitHub") (#51)
 
 ### Changed
+- Live images are decoded, measured for the range control and coloured on an image render thread instead of the GUI
+  thread: steady display at the screen's refresh rate (58–60 fps instead of ~56 fps with dropouts for a C7 at
+  98 FPS) and a responsive GUI at high frame rates (#52)
 - Lua engine rust-lua 2.0.0 → 2.0.2: function calls about 30 % faster in scripts and `table.sort` without a
   comparator several times faster. Numeric `for` loops (scripts run inside a coroutine) are up to 70 % slower and
   `table.sort` with a comparator about 20 % slower than with 2.0.0 until a later rust-lua release (#46)
@@ -22,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `github.com/javerik/racs-explorer` (#50)
 - `tools/progress-site` is its own Cargo workspace, outside the main one: start it with
   `cargo run --manifest-path tools/progress-site/Cargo.toml` (#48)
+
+### Fixed
+- GitHub releases: the build jobs get the signing key also when it is a repository secret (`secrets: inherit`), and
+  on tags they fail at once when it is missing, instead of packing unsigned plugins that stopped the release at the
+  `package` job (v1.0.0-rc.2) (#53)
 
 ## [1.0.0] - 2026-12-04
 

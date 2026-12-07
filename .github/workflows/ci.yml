@@ -118,8 +118,10 @@ jobs:
           restore-keys: build-linux-
       - run: cargo build --release -p racs-explorer
       - run: cargo build --release -p rx-plugin
-      # Signed on tags when the key is available (environment "release"), unsigned otherwise.
-      - run: bash scripts/package-plugins.sh auto
+      # In the environment "release" (release.yml on a tag) the plugins must be signed: "sign" fails
+      # here when the key is missing instead of packing unsigned plugins that release-package.sh
+      # rejects only after the whole build. Elsewhere "auto" packs them unsigned.
+      - run: bash scripts/package-plugins.sh ${{ inputs.environment == 'release' && 'sign' || 'auto' }}
       - run: bash scripts/third-party.sh dist/THIRD-PARTY-NOTICES.md
       - run: cp LICENSE-MIT LICENSE-APACHE dist/
       - uses: actions/upload-artifact@v4
@@ -159,7 +161,7 @@ jobs:
       - run: cargo check --workspace --all-targets --target x86_64-pc-windows-gnu
       - run: cargo build --release -p racs-explorer --target x86_64-pc-windows-gnu
       - run: cargo build --release -p rx-plugin
-      - run: bash scripts/package-plugins.sh auto
+      - run: bash scripts/package-plugins.sh ${{ inputs.environment == 'release' && 'sign' || 'auto' }}
       - name: Pack the Windows build
         run: |
           mkdir -p dist

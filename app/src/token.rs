@@ -1,7 +1,7 @@
 //! WARP token parts (purpose 42) decoded through the optional token decoder library (F-902): the
 //! raw part is a 3072×64 u16 token image, the result is the region (part width × height). The
-//! library and the decoder handle live on the GUI thread (the handle is not `Send`) and are
-//! reopened when the region changes.
+//! library and the decoder handle live on the image render thread (`crate::render`; the handle
+//! is not `Send`, so the state is thread-local) and are reopened when the region changes.
 //!
 //! With the "Show token decoder overlay" preference the library also returns an ARGB overlay,
 //! which is drawn over the image; after each successful decode
@@ -10,6 +10,7 @@
 
 use std::cell::RefCell;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use rx_token::{Decoder, OpenParams, TokenDecoderLib, TOKEN_INPUT_SAMPLES, TOKEN_INPUT_WIDTH};
 
@@ -23,8 +24,10 @@ struct State {
     options: String,
     applied: Option<String>,
     overlay: bool,
-    errors: u64,
 }
+
+/// Failed decodes since start; read by the GUI thread while the render thread decodes.
+static ERRORS: AtomicU64 = AtomicU64::new(0);
 
 /// Result of one decode.
 pub struct TokenOut {
@@ -57,7 +60,7 @@ pub fn set_library(path: &str) -> bool {
 
 /// Failed decodes since start (Info panel).
 pub fn error_count() -> u64 {
-    STATE.with(|s| s.borrow().errors)
+    ERRORS.load(Ordering::Relaxed)
 }
 
 thread_local! {
@@ -112,7 +115,6 @@ pub fn decode(
             applied,
             options,
             overlay,
-            errors,
             ..
         } = &mut *s;
         let (_, dec) = dec.as_mut().expect("opened above");
@@ -136,7 +138,7 @@ pub fn decode(
                 stats: dec.last_statistic(),
             }),
             Err(e) => {
-                *errors += 1;
+                ERRORS.fetch_add(1, Ordering::Relaxed);
                 Err(format!("token decoder: {e}"))
             }
         }

@@ -43,6 +43,17 @@ The GUI must never block on GVCP.
   5. Recycles the buffer.
 
   It also computes FrameRate, Bandwidth and stream statistics. The GUI counts DisplayRate.
+- **Image render thread** (`app/src/render.rs`, #52): the image view sends the newest frame and its look (part, range
+  mode / manual window, Zeros, palette, token decoder preferences) through a newest-wins mailbox
+  (`rx_data::latest::Latest`). The thread decodes the part, computes min / max and the range histogram, colours it into
+  an `egui::ColorImage` and wakes the GUI, which only swaps the result in and uploads the texture (GUI thread ≈ 0.4 ms
+  per frame instead of ≈ 8 ms for a C7 Mono8 image). Only colouring changes (range drag, palette) reuse the decoded
+  part. The token decoder's thread-local state lives on this thread. `state.shown` and `image.current` are the frame
+  and part of the image on screen; actions that change the image (open image / GenDC, select part, `rx.io.show`,
+  queued actions) wait for the render (`settle`, at most 5 s) so the next action sees it.
+- **Presentation:** wgpu with `AutoVsync` and `desired_maximum_frame_latency = 1`, so every repaint is paced by the
+  screen and finds the newest render. The display rate cannot exceed the screen's refresh rate; the stream bar says so
+  when that is the limit (`rx_data::display`: refresh estimated from the repaint intervals).
 - **Event thread** receives message-channel packets.
 - **Polling:** a GUI-side scheduler sends feature reads for nodes with PollingTime, at ≥500 ms.
 - **Views** (line, 3D, statistics) recompute only when a new frame id arrives and "Auto Update" is on, or on a one-shot request.

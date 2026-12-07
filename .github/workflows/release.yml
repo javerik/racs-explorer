@@ -75,6 +75,10 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    # A called workflow sees no repository secrets unless they are passed on: without this, a
+    # repository secret RX_FACTORY_SIGNING_KEY is empty in the build jobs and the plugins are packed
+    # unsigned (v1.0.0-rc.2). Environment secrets of "release" reach them either way.
+    secrets: inherit
 
   package:
     needs: [check, ci]

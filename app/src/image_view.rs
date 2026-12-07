@@ -2,8 +2,10 @@
 //! scaling, wheel zoom at the cursor, pixel readout, display-range control (Full / Manual / Auto
 //! over a histogram, as in racs-webapp; the maths is in `rx_data::range`) and the palette legend.
 //!
-//! Colouring runs on the CPU into an egui texture (one LUT lookup per pixel). A wgpu shader path
-//! is a possible later optimisation for very large sensors (docs/roadmap.md).
+//! Decoding, the histogram and colouring (one LUT lookup per pixel) run on the image render
+//! thread (`crate::render`, #52); the view submits the newest frame with its [`Look`] and swaps
+//! in the finished image. A wgpu shader path is a possible later optimisation for very large
+//! sensors (docs/roadmap.md).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -11,7 +13,7 @@ use std::sync::Arc;
 use egui::{Color32, Pos2, Rect, Sense, TextureHandle, TextureOptions, Vec2};
 use rx_camera::acquisition::Frame;
 use rx_data::norming::PixelNorming;
-use rx_data::palette::{build_lut, bundled_palette, bundled_palettes, Palette};
+use rx_data::palette::{bundled_palette, bundled_palettes, Palette};
 use rx_data::plot_area::Side;
 use rx_data::range::{self as drange, Edge, RangeMode, HISTOGRAM_BINS};
 use rx_data::view::DataView;
@@ -19,11 +21,15 @@ use rx_script::api::overlay::{ImageOverlay, OverlayShape};
 use rx_script::HostValue;
 
 use crate::actions::AppAction;
+use crate::render::{Job, Look, Rendered, Renderer, TokenPrefs};
 use crate::scripting::stock::Hidden;
 use crate::scripting::stock_slots::Bar;
 use crate::scripting::ui_ext::{ContextItem, ScriptClick};
 use crate::shapes::{Shape, ShapeKind};
 use crate::{icons, theme};
+
+/// Longest wait of [`ImageView::update`] with `settle` for the render thread.
+const SETTLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Decoded pixels of one part, kept for readout, profiles, statistics and the 3D view.
 #[derive(Clone)]
@@ -61,11 +67,6 @@ impl Decoded {
 
     pub fn get(&self, x: usize, y: usize) -> Option<u16> {
         self.view.get(x, y)
-    }
-
-    /// Min / max and the range-control histogram.
-    fn histogram(&self, include_zeros: bool) -> (Option<(u16, u16)>, Vec<u32>) {
-        drange::histogram(self.values().iter().copied(), self.depth, include_zeros)
     }
 }
 
@@ -303,7 +304,18 @@ pub struct ImageView {
     /// Last layout of the range control (tests).
     range_rect: Rect,
     tex: Option<TextureHandle>,
-    tex_key: Option<(u64, usize, (i64, i64), String)>,
+    /// Render thread, started with the first frame.
+    renderer: Option<Renderer>,
+    /// Display key and look of the last job sent to the render thread.
+    submitted: Option<(u64, Look)>,
+    /// Display key of the shown image.
+    shown_seq: Option<u64>,
+    /// Display key and look of the shown image (equal to `submitted` once it caught up).
+    shown_job: Option<(u64, Look)>,
+    /// Frame of the shown image: `current` is decoded from it.
+    shown_frame: Option<Arc<Frame>>,
+    /// Token decoder preferences, set by the app.
+    pub token: TokenPrefs,
     pub current: Option<Arc<Decoded>>,
     data_range: Option<(u16, u16)>,
     part_labels: Vec<String>,
@@ -357,7 +369,12 @@ impl Default for ImageView {
             range_drag: None,
             range_rect: Rect::NOTHING,
             tex: None,
-            tex_key: None,
+            renderer: None,
+            submitted: None,
+            shown_seq: None,
+            shown_job: None,
+            shown_frame: None,
+            token: TokenPrefs::default(),
             current: None,
             data_range: None,
             part_labels: Vec::new(),
@@ -385,10 +402,22 @@ impl Default for ImageView {
 }
 
 impl ImageView {
-    /// Take the newest frame (if new) and refresh the texture when anything changed.
-    pub fn update(&mut self, ctx: &egui::Context, frame: Option<Arc<Frame>>, seq: u64) {
+    /// Sends the newest frame to the render thread when it or the look changed, and shows the
+    /// newest finished image. With `settle` it waits (bounded) until the image of this frame is
+    /// shown, for actions that work on the image the previous one opened.
+    pub fn update(
+        &mut self,
+        ctx: &egui::Context,
+        frame: Option<Arc<Frame>>,
+        seq: u64,
+        settle: bool,
+    ) {
         let Some(frame) = frame else {
             self.current = None;
+            self.shown_frame = None;
+            self.shown_seq = None;
+            self.shown_job = None;
+            self.submitted = None;
             self.part_labels.clear();
             return;
         };
@@ -396,39 +425,72 @@ impl ImageView {
         if self.part_idx >= self.part_labels.len() {
             self.part_idx = 0;
         }
-        let new_frame = self
-            .tex_key
-            .as_ref()
-            .is_none_or(|k| k.0 != seq || k.1 != self.part_idx);
-        if new_frame {
-            self.current = decode(&frame, self.part_idx).map(Arc::new);
-            if let Some(d) = &self.current {
-                (self.data_range, self.hist) = d.histogram(!self.no_zeros);
+        let look = self.look();
+        let job = (seq, look);
+        let renderer = self.renderer.get_or_insert_with(|| {
+            let ctx = ctx.clone();
+            Renderer::spawn(move || ctx.request_repaint())
+        });
+        if self.submitted.as_ref() != Some(&job) {
+            renderer.submit(Job {
+                frame,
+                seq,
+                look: job.1.clone(),
+            });
+            self.submitted = Some(job);
+        }
+        if let Some(r) = renderer.take() {
+            self.show(ctx, r);
+        }
+        if settle {
+            let deadline = std::time::Instant::now() + SETTLE_TIMEOUT;
+            while self.shown_job != self.submitted {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                match self.renderer.as_ref().and_then(|r| r.wait(left)) {
+                    Some(r) => self.show(ctx, r),
+                    None => break,
+                }
             }
         }
         self.resolve_range();
-        let Some(d) = self.current.clone() else {
-            return;
-        };
-        let key = (seq, self.part_idx, self.range, self.palette.name.clone());
-        if self.tex_key.as_ref() == Some(&key) {
-            return;
-        }
-        let image = self.colorize(&d);
-        match &mut self.tex {
-            Some(t) => t.set(image, TextureOptions::NEAREST),
-            None => self.tex = Some(ctx.load_texture("image_view", image, TextureOptions::NEAREST)),
-        }
-        if new_frame {
-            self.displayed += 1;
-        }
-        self.tex_key = Some(key);
     }
 
-    /// Decode and colour the shown frame again on the next update (e.g. a token preference
-    /// changed).
-    pub fn refresh(&mut self) {
-        self.tex_key = None;
+    /// Swaps in a finished image.
+    fn show(&mut self, ctx: &egui::Context, r: Rendered) {
+        if self.shown_seq != Some(r.seq) {
+            self.displayed += 1;
+        }
+        self.shown_seq = Some(r.seq);
+        self.shown_job = Some((r.seq, r.look));
+        self.shown_frame = Some(r.frame);
+        self.current = r.decoded;
+        self.data_range = r.data_range;
+        self.hist = r.hist;
+        if let Some(image) = r.image {
+            match &mut self.tex {
+                Some(t) => t.set(image, TextureOptions::NEAREST),
+                None => {
+                    self.tex = Some(ctx.load_texture("image_view", image, TextureOptions::NEAREST))
+                }
+            }
+        }
+    }
+
+    /// What the next image is made with.
+    fn look(&self) -> Look {
+        Look {
+            part: self.part_idx,
+            mode: self.range_mode,
+            manual: self.manual,
+            no_zeros: self.no_zeros,
+            palette: self.palette.clone(),
+            token: self.token.clone(),
+        }
+    }
+
+    /// Frame of the shown image and its display key.
+    pub fn shown(&self) -> Option<(&Arc<Frame>, u64)> {
+        self.shown_frame.as_ref().zip(self.shown_seq)
     }
 
     /// Index of the displayed part.
@@ -451,28 +513,6 @@ impl ImageView {
         (0..self.palette.len())
             .map(|i| self.palette.rgb(i))
             .collect()
-    }
-
-    fn colorize(&self, d: &Decoded) -> egui::ColorImage {
-        let size = if d.bits == 8 { 256 } else { 65536 };
-        let lut = build_lut(self.range.0, self.range.1, self.palette.len(), size);
-        let colors: Vec<Color32> = (0..self.palette.len())
-            .map(|i| {
-                let [r, g, b] = self.palette.rgb(i);
-                Color32::from_rgb(r, g, b)
-            })
-            .collect();
-        let mut pixels: Vec<Color32> = d
-            .values()
-            .iter()
-            .map(|&v| colors[lut[v as usize] as usize])
-            .collect();
-        if let Some(ov) = d.token.as_ref().and_then(|t| t.overlay.as_ref()) {
-            for (p, &o) in pixels.iter_mut().zip(ov.iter()) {
-                *p = blend_argb(*p, o);
-            }
-        }
-        egui::ColorImage::new([d.width, d.height], pixels)
     }
 
     /// Asks the app to run `action` after the frame.
@@ -526,7 +566,6 @@ impl ImageView {
 
     pub fn set_ignore_zeros(&mut self, on: bool) {
         self.no_zeros = on;
-        self.tex_key = None;
     }
 
     /// Parts of the shown frame.
@@ -546,7 +585,6 @@ impl ImageView {
         {
             self.manual = *r;
         }
-        self.tex_key = None;
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {

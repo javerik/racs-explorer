@@ -17,9 +17,13 @@
 //! | [`markdown`] | Markdown of chat answers |
 //! | [`norming`] | PixelNorming `z = g·scale + offset` |
 //! | [`palette`] | `.pal` parsing, bundled palettes (formulas, control points, open colour maps), name aliases, LUT, colour-slider helpers |
+//! | [`display`] | display rate, screen refresh estimate, "limited by the screen" rule |
+//! | [`latest`] | one-slot newest-wins mailbox between threads (image render worker) |
 //! | [`plot_area`] | window layout: image place, slots / tabs / windows of the analysis views |
 //! | [`range`] | display range modes (Full / Manual / Auto), histogram, range-control drag maths |
 
+pub mod display;
+pub mod latest;
 pub mod layout;
 pub mod linefit;
 pub mod lua;

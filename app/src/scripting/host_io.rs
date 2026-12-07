@@ -92,7 +92,7 @@ pub fn handle(app: &mut ExplorerApp, ctx: &egui::Context, req: HostRequest) {
         "show" => match frame {
             Some(frame) => {
                 app.show_frame(frame);
-                app.refresh_image(ctx);
+                app.refresh_image(ctx, true);
                 reply.ok(Vec::new());
             }
             None => reply.fail("io.show needs a Frame"),

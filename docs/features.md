@@ -33,8 +33,8 @@ Status: `todo` · `wip` · `done` · `oos` (out of scope, with reason) · `defer
 | F-305 | Layout: single part fallback, pixel-format whitelist | Acquisition | M2 | done | rx-data logic done (`layout::single_part_layout`, whitelist, PayloadSize check) |
 | F-306 | Pixel unpacking 10p/12p/12Packed | Acquisition | M2 | wip | rx-data logic done (`pixel::unpack`: PFNC p LSB-first, GigE Packed MSB order) |
 | F-307 | Chunk/metadata trailer parsing | Acquisition | M2 | wip | rx-data logic done (`layout::parse_chunks` / `metadata_span`); wiring into acquisition todo |
-| F-308 | Frame rate, bandwidth, display rate, corrupt frames | Acquisition | M2 | done | + StreamStatistics |
-| F-401 | Image view: GPU LUT rendering, data-view combo | Image | M2 | done | CPU LUT |
+| F-308 | Frame rate, bandwidth, display rate, corrupt frames | Acquisition | M2 | done | + StreamStatistics; display tile and Info show the screen refresh rate when it limits the display rate (`rx_data::display`, #52) |
+| F-401 | Image view: GPU LUT rendering, data-view combo | Image | M2 | done | CPU LUT on the image render thread (`app/src/render.rs`, #52); GUI thread only uploads the texture |
 | F-402 | Scale modes S/F/O, zoom spin, wheel zoom at cursor | Image | M2 | done | |
 | F-403 | Pixel readout (raw, [pixel] norming) | Image | M2 | done | per-part PixelNorming from NumSubPixel / Scan3dExtraction (`layout_params::build_norming`); mm in M7 |
 | F-404 | Palettes: load .pal, bundled palettes | Image | M2 | done | 23 own palettes made in code (`rx_data::palette::bundled_palettes`, #45); former palette names resolve to the closest one; user `.pal` files load as before |

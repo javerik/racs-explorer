@@ -74,7 +74,7 @@ impl ExplorerApp {
         for r in std::mem::take(&mut self.pending_actions) {
             let result = self.dispatch(ctx, r.action);
             // The next action works on the image this one opened.
-            self.refresh_image(ctx);
+            self.refresh_image(ctx, true);
             match (r.reply, result) {
                 // The caller may have stopped waiting.
                 (Some(tx), result) => drop(tx.send(result)),
@@ -150,11 +150,19 @@ impl ExplorerApp {
                 self.send(Cmd::Write { name, value })
             }
 
-            AppAction::OpenImage { path } => self.open_image(path),
+            AppAction::OpenImage { path } => {
+                let result = self.open_image(path);
+                self.settle_image(ctx, &result);
+                result
+            }
             AppAction::OpenGendc {
                 path,
                 upload_config,
-            } => self.open_gendc(path, upload_config),
+            } => {
+                let result = self.open_gendc(path, upload_config);
+                self.settle_image(ctx, &result);
+                result
+            }
             AppAction::SaveTiff { path } => self.save_tiff(path),
             AppAction::SaveGendc { path, embed_config } => self.save_gendc(path, embed_config),
             AppAction::ExportImage { path } => self.export_image(path),
@@ -237,6 +245,7 @@ impl ExplorerApp {
                     return Err("no such part".into());
                 }
                 self.state.image.select_part(index);
+                self.settle_image(ctx, &DONE);
                 DONE
             }
             AppAction::SetPalette { name } => {
@@ -468,6 +477,14 @@ impl ExplorerApp {
     }
 
     /// Shows a frame a script holds (`rx.io.show`) until the camera delivers a newer one.
+    /// After an action that changed the image: wait for the render thread, so whatever runs next
+    /// (scripts, the AI bridge, queued actions) sees the new image in `state.shown` / `current`.
+    fn settle_image(&mut self, ctx: &egui::Context, result: &ActionResult) {
+        if result.is_ok() {
+            self.refresh_image(ctx, true);
+        }
+    }
+
     pub(crate) fn show_frame(&mut self, frame: Arc<rx_camera::acquisition::Frame>) {
         let id = self.next_file_id();
         let cam_seq = self.state.worker.frames().seq();

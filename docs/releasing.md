@@ -126,7 +126,9 @@ the GitLab-only parts (package registry, Releases API, report widgets):
 - `.github/workflows/release.yml` runs when a tag `v*` arrives:
   1. `check`: `scripts/release-check.sh` with `RX_RELEASE_MASTER_REF=origin/main`, because on GitHub the tag points
      at a squash commit on `main`.
-  2. `ci`: the whole `ci.yml`, with the build jobs in the environment `release`, so the example plugins are signed.
+  2. `ci`: the whole `ci.yml` (`secrets: inherit`), with the build jobs in the environment `release`, so the example
+     plugins are signed. There the build jobs run `package-plugins.sh sign`, which fails at once when the key is
+     missing.
   3. `package`: `scripts/release-package.sh`.
   4. `publish`: `gh release create`, with the CHANGELOG notes and the two packages plus `SHA256SUMS` attached. A tag
      `vX.Y.Z-PRE` becomes a GitHub pre-release. The name has no "(Pre-release)" suffix, because GitHub marks
@@ -137,7 +139,8 @@ the GitLab-only parts (package registry, Releases API, report widgets):
 - **Environment `release`** (Settings > Environments > New environment):
   - Deployment branches and tags: "Selected branches and tags", add the tag rule `v*`.
   - Environment secret `RX_FACTORY_SIGNING_KEY`: the same value as the GitLab variable (the base64 line of the
-    factory secret key).
+    factory secret key). A repository secret of that name works too, because `release.yml` passes its secrets on
+    to `ci.yml`; the environment secret is safer, because only tag runs can read it.
   - Only release runs on tags use this environment. Branch and pull-request builds never see the key and pack
     unsigned plugins.
 - Actions may create releases: the `publish` job asks for `contents: write` itself. If the repository restricts the

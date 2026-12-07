@@ -16,6 +16,7 @@ mod icons;
 mod image_view;
 mod lineplot;
 mod prefs;
+mod render;
 mod scripting;
 mod settings;
 mod shapes;
@@ -58,6 +59,16 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([800.0, 500.0]),
         persist_window: true,
+        wgpu_options: egui_wgpu::WgpuConfiguration {
+            // One queued frame: every repaint is paced by the screen, so each one finds the
+            // image the render thread finished since the last one (#52). With wgpu's default of 2,
+            // about one refresh in six showed no new image (C7 at 98 FPS, 60 Hz screen).
+            surface: egui_wgpu::SurfaceConfig {
+                present_mode: egui_wgpu::wgpu::PresentMode::AutoVsync,
+                desired_maximum_frame_latency: Some(1),
+            },
+            ..Default::default()
+        },
         ..Default::default()
     };
     eframe::run_native(

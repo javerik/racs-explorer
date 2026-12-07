@@ -63,6 +63,8 @@ pub struct StreamBar<'a> {
     pub can_start: bool,
     pub stats: &'a AcqStats,
     pub display_rate: f64,
+    /// Screen refresh rate, when it is what bounds the display rate (`rx_data::display`).
+    pub display_limit: Option<f64>,
     pub metrics: &'a Metrics,
     pub packet: Option<&'a str>,
     /// Stock parts scripts hid (#31).
@@ -177,14 +179,28 @@ pub fn stream_bar(ui: &mut egui::Ui, b: &mut StreamBar<'_>) -> Option<StreamActi
                 None,
                 Some(&bw),
             );
-            tile(
-                ui,
-                "Display",
-                &fmt_rate(b.display_rate, live),
-                "fps",
-                None,
-                None,
-            );
+            let unit = match b.display_limit {
+                Some(hz) => format!("fps · screen {hz:.0} Hz"),
+                None => "fps".into(),
+            };
+            ui.scope(|ui| {
+                tile(
+                    ui,
+                    "Display",
+                    &fmt_rate(b.display_rate, live),
+                    &unit,
+                    None,
+                    None,
+                )
+            })
+            .response
+            .on_hover_text(match b.display_limit {
+                Some(_) => {
+                    "The screen refreshes slower than the camera delivers: each refresh shows \
+                     the newest frame and the frames in between are skipped (none are lost)."
+                }
+                None => "Frames shown per second in the image view",
+            });
             let lost = st.corrupt;
             tile(
                 ui,

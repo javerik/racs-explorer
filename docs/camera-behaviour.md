@@ -17,6 +17,9 @@ Read the part for the area you change; the code named in each part is the refere
 - A snapshot sets `AcquisitionMode = SingleFrame` and restores it, except on area-scan sensors whose `SensorReadoutMode`
   or `SensorSpeedMode` is not `Standard` (WARP, rolling shutter).
 - The latest frame wins; there is no frame-rate limit. Missing rows of incomplete parts are filled with zeros.
+- The display rate is bounded by the screen: a C7 at 98 FPS shows 60 fps on a 60 Hz monitor (GNOME/Wayland caps
+  repaints at the refresh rate even with `AutoNoVsync`). The skipped frames are not lost; the stream bar shows
+  "fps · screen 60 Hz" in that case (#52).
 
 ## Buffer layout (`rx_data::layout`, `rx_camera::layout_params`)
 aravis-port does not expose part infos, so the layout comes from the node map and is checked against the payload size.

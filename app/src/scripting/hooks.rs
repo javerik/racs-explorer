@@ -182,7 +182,7 @@ pub fn tick(app: &mut ExplorerApp, ctx: &egui::Context) {
                     log::warn!("{name}: {e}");
                 }
                 // The next action works on the image this one opened.
-                app.refresh_image(ctx);
+                app.refresh_image(ctx, true);
             }
             Decision::Vetoed {
                 item,

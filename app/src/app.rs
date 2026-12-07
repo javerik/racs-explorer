@@ -80,8 +80,8 @@ pub struct AppState {
     file_loads: u64,
     /// Frame currently shown in the image view (camera or file).
     pub shown: Option<std::sync::Arc<rx_camera::acquisition::Frame>>,
-    /// (time, displayed count) at the last display-rate sample.
-    display_rate: (std::time::Instant, u64, f64),
+    /// Frames shown per second and the screen refresh rate (`rx_data::display`).
+    display_rate: rx_data::display::DisplayRate,
     /// Button pressed in the empty-state hero (handled after the workspace).
     hero: Option<HeroAction>,
     /// Requests from the views (handled after the workspace).
@@ -162,8 +162,6 @@ pub struct ExplorerApp {
     fa_last: String,
     gendc_prompt: Option<GendcPrompt>,
     wizard: Option<crate::wizard::Wizard>,
-    /// Token overlay preference last passed to `token::set_overlay`.
-    token_overlay: bool,
     /// (feature, error) of the last failed write (wizards check it).
     last_write_error: Option<(String, String)>,
     /// Actions for the start of the next frame (`enqueue`, `action_sender`).
@@ -359,7 +357,7 @@ impl ExplorerApp {
                 file_frame: None,
                 file_loads: 0,
                 shown: None,
-                display_rate: (std::time::Instant::now(), 0, 0.0),
+                display_rate: Default::default(),
                 hero: None,
                 view_actions: Vec::new(),
                 packet: None,
@@ -376,7 +374,6 @@ impl ExplorerApp {
             fa_last: String::new(),
             gendc_prompt: None,
             wizard: None,
-            token_overlay: false,
             last_write_error: None,
             pending_actions: VecDeque::new(),
             action_sender,
@@ -726,8 +723,10 @@ impl ExplorerApp {
         self.emit(AppHook::DeviceClosed);
     }
 
-    /// Takes the newest frame (camera or file) into the image view; returns its display key.
-    pub(crate) fn refresh_image(&mut self, ctx: &egui::Context) -> u64 {
+    /// Sends the newest frame (camera or file) to the image view and takes the image the render
+    /// thread finished; returns the display key of the shown image. `settle` waits until the
+    /// newest frame is shown (queued actions work on the image the previous one opened).
+    pub(crate) fn refresh_image(&mut self, ctx: &egui::Context, settle: bool) -> u64 {
         let slot = self.state.worker.frames().clone();
         let cam_seq = slot.seq();
         if self
@@ -742,26 +741,26 @@ impl ExplorerApp {
             Some((f, _, key)) => (Some(f.clone()), *key),
             None => (slot.latest(), cam_seq),
         };
-        self.state.shown = frame.clone();
-        let shown = frame.as_ref().map(|f| (key, f.frame_id));
-        if self.frame_hook != shown.map(|s| s.0) {
-            self.frame_hook = shown.map(|s| s.0);
-            if let Some((_, frame_id)) = shown {
-                self.emit(AppHook::FrameShown { frame_id });
+        let prefs = &self.state.prefs;
+        // A change decodes the shown frame again (render thread, `crate::render`).
+        self.state.image.token = crate::render::TokenPrefs {
+            library: prefs.token_decoder_library.clone(),
+            options: prefs.token_decoder_options.clone(),
+            overlay: prefs.token_decoder_overlay,
+        };
+        self.state.image.update(ctx, frame, key, settle);
+        // Everything else works on the frame whose image is on screen.
+        let shown = self.state.image.shown().map(|(f, key)| (f.clone(), key));
+        self.state.shown = shown.as_ref().map(|(f, _)| f.clone());
+        if self.frame_hook != shown.as_ref().map(|s| s.1) {
+            self.frame_hook = shown.as_ref().map(|s| s.1);
+            if let Some((f, _)) = &shown {
+                self.emit(AppHook::FrameShown {
+                    frame_id: f.frame_id,
+                });
             }
         }
-        crate::token::set_options(&self.state.prefs.token_decoder_options);
-        if crate::token::set_library(&self.state.prefs.token_decoder_library) {
-            self.state.image.refresh();
-        }
-        if self.token_overlay != self.state.prefs.token_decoder_overlay {
-            self.token_overlay = self.state.prefs.token_decoder_overlay;
-            crate::token::set_overlay(self.token_overlay);
-            // Decode the shown frame again with / without the overlay.
-            self.state.image.refresh();
-        }
-        self.state.image.update(ctx, frame, key);
-        key
+        shown.map_or(0, |s| s.1)
     }
 
     /// Reports the values that differ from the last ones read.
@@ -1740,7 +1739,14 @@ fn info_ui(ui: &mut egui::Ui, state: &AppState, part: bool) {
     rows.push(("Corrupted frames", st.corrupt.to_string()));
     rows.push(("Frame rate", format!("{:.1} Hz", st.frame_rate)));
     rows.push(("Bandwidth", format!("{:.2} MB/s", st.bandwidth_mib)));
-    rows.push(("Display rate", format!("{:.1} Hz", state.display_rate.2)));
+    let display = &state.display_rate;
+    rows.push((
+        "Display rate",
+        match display.limit(st.frame_rate) {
+            Some(hz) => format!("{:.1} Hz (screen refresh {hz:.0} Hz)", display.rate()),
+            None => format!("{:.1} Hz", display.rate()),
+        },
+    ));
     if let Some(ss) = &st.stream {
         rows.push((
             "Stream",
@@ -1832,7 +1838,8 @@ impl ExplorerApp {
                             live: self.state.live,
                             can_start,
                             stats: &stats,
-                            display_rate: self.state.display_rate.2,
+                            display_rate: self.state.display_rate.rate(),
+                            display_limit: self.state.display_rate.limit(stats.frame_rate),
                             metrics: &self.metrics,
                             packet: self.state.packet.as_deref(),
                             hidden: self.scripting.stock.hidden(),
@@ -2045,7 +2052,7 @@ impl eframe::App for ExplorerApp {
         crate::ai::mcp::tick(self, &ctx);
         self.run_pending(&ctx);
         self.shortcuts(&ctx);
-        let key = self.refresh_image(&ctx);
+        let key = self.refresh_image(&ctx, false);
         if !self.demo_views_done
             && self
                 .demo_started
@@ -2087,15 +2094,10 @@ impl eframe::App for ExplorerApp {
         self.state.image.script_overlays = self.scripting.app.overlays.shown();
         self.workspace.hidden = self.scripting.stock.hidden().clone();
         self.state.image.aoi_enabled = self.aoi_camera().is_ok();
-        let (t0, n0, _) = self.state.display_rate;
-        if t0.elapsed().as_secs_f64() >= 1.0 {
-            let n = self.state.image.displayed;
-            self.state.display_rate = (
-                std::time::Instant::now(),
-                n,
-                (n - n0) as f64 / t0.elapsed().as_secs_f64(),
-            );
-        }
+        self.state.display_rate.paint(
+            self.started.elapsed().as_secs_f64(),
+            self.state.image.displayed,
+        );
         crate::scripting::layouts::apply_panel_widths(self, ui);
         self.state.image.script_image_menu = crate::scripting::ui_ext::context_items(self, "image");
         self.state.image.script_view_menu = crate::scripting::ui_ext::context_items(self, "view");
